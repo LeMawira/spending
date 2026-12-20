@@ -99,6 +99,16 @@
   [aria-invalid=true] { border-bottom: 4px solid var(--alert); }
   .sentence .primary { margin-top: 1rem; }
 
+  /* The form folds open in place: grid rows animate from 0fr to its real height */
+  #toggle-add { display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; }
+  #toggle-add svg { transition: rotate .3s ease; }
+  #toggle-add[aria-expanded=true] svg { rotate: 45deg; }
+  #add-panel { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .3s ease, opacity .3s ease; }
+  #add-panel.open { grid-template-rows: 1fr; opacity: 1; }
+  /* side padding keeps focus outlines from being clipped */
+  #add-panel > div { min-height: 0; overflow: hidden; margin: 0 -.5rem; padding: 0 .5rem; }
+  #add { padding: 1.5rem 0 .5rem; }
+  @media (prefers-reduced-motion: reduce) { #add-panel, #toggle-add svg { transition: none; } }
   #setup { display: grid; gap: 1.25rem; max-width: 28rem; padding-top: 2rem; }
   #setup h2 { text-wrap: balance; font-size: 2rem; line-height: 1.15; font-weight: 700; }
   #setup .primary { justify-self: start; }
@@ -135,6 +145,7 @@
     .sentence { grid-template-columns: 13rem minmax(0, 1fr) 14rem auto; column-gap: 1rem; align-items: start; }
     .field { grid-template-columns: auto minmax(0, 1fr); column-gap: .75rem; }
     .sentence .primary { margin-top: 0; }
+    #toggle-add { width: auto; }
     .date-entry { grid-template-columns: 7rem minmax(0, 1fr); }
   }
   @media (forced-colors: active) { .day i { background: CanvasText; } .day.chosen i { background: Highlight; } #totals [aria-pressed=true] { border-color: Highlight; } }
@@ -179,6 +190,8 @@
   <p class="sr-only" id="status" role="status"></p>
 
   <div id="app" hidden>
+    <button type="button" class="primary" id="toggle-add" aria-expanded="false" aria-controls="add-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span id="toggle-label">New expense</span></button>
+    <div id="add-panel" inert><div>
     <form class="sentence" id="add" novalidate aria-label="Add an expense">
       <div class="field">
         <label for="amount">Spent <span class="sr-only">this amount</span></label>
@@ -203,6 +216,7 @@
       </div>
       <button class="primary">Add expense</button>
     </form>
+    </div></div>
 
     <div id="undo-bar" hidden><p id="undo-text"></p><button type="button" class="link" id="undo">Undo</button></div>
     <div id="list"></div>
@@ -422,6 +436,23 @@
     $(id).setAttribute("aria-invalid", String(message !== ""));
   }
 
+  function setAddOpen(open) {
+    $("toggle-add").setAttribute("aria-expanded", String(open));
+    $("toggle-label").textContent = open ? "Close" : "New expense";
+    $("add-panel").classList.toggle("open", open);
+    $("add-panel").inert = !open;
+  }
+  $("toggle-add").onclick = () => {
+    const open = !$("add-panel").classList.contains("open");
+    setAddOpen(open);
+    if (open) $("amount").focus({ preventScroll: true });
+  };
+  $("add-panel").onkeydown = (event) => {
+    if (event.key !== "Escape") return;
+    setAddOpen(false);
+    $("toggle-add").focus();
+  };
+
   $("add").onsubmit = (event) => {
     event.preventDefault();
     refreshToday();
@@ -445,7 +476,8 @@
     removed = null;
     render();
     announce(`Added ${place}, ${money(amount)}`);
-    $("amount").focus();
+    setAddOpen(false);
+    $("toggle-add").focus();
   };
 
   for (const button of $("totals").children) {
@@ -467,7 +499,7 @@
     if (!save((d) => { d.currency = currency; })) return;
     choosingCurrency = false;
     render();
-    $("amount").focus();
+    $("toggle-add").focus();
   };
   $("change-currency").onclick = () => {
     choosingCurrency = true;
