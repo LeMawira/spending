@@ -34,7 +34,7 @@
   button { min-height: 2.75rem; padding: 0; background: none; border: 0; cursor: pointer; }
   button svg { display: block; width: 1.375rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 2px; }
-  .wrap { max-width: 64rem; margin: 0 auto; padding: 0 1.25rem; }
+  .wrap { max-width: 64rem; margin: 0 auto; padding: 0 1.5rem; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .icon { display: grid; place-items: center; flex: none; width: 2.75rem; }
   .link { text-decoration: underline; text-underline-offset: .2em; font-weight: 600; }
@@ -44,7 +44,7 @@
 
   /* The sky ends at the horizon, where the skyline stands. overflow-x keeps the sun from widening the page.
      Sunset and night are layers over the clear day, faded in by updateSky(). */
-  .sky { position: relative; isolation: isolate; padding-top: max(1rem, env(safe-area-inset-top)); overflow-x: clip;
+  .sky { position: relative; isolation: isolate; padding-top: max(2rem, calc(env(safe-area-inset-top) + 1rem)); overflow-x: clip;
     background: linear-gradient(var(--high-sky), var(--low-sky) 60%, #fdf3ec); }
   .sky::before, .sky::after { content: ""; position: absolute; inset: 0; z-index: -2; }
   .sky::before { opacity: var(--warm, 0); background: linear-gradient(var(--high-sky), var(--low-sky) 50%, #fdf1ea 74%, var(--afterglow)); }
@@ -55,26 +55,26 @@
   .sun #body { background: var(--sun); box-shadow: 0 0 3.5rem 1rem var(--afterglow); }
   .moon #body { scale: .8; background: radial-gradient(circle at 70% 36%, transparent 47%, var(--moon) 48%); box-shadow: 0 0 3.5rem 1rem rgb(255 255 255 / .45); }
 
-  #totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+  #totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
   #totals button { text-align: left; padding: .25rem 0; border-bottom: 4px solid transparent; }
   #totals button:hover { border-color: rgb(23 57 92 / .25); }
   #totals [aria-pressed=true] { border-color: var(--ink); }
   #totals span { display: block; white-space: nowrap; }
   #totals .amount { font-size: 1.5rem; line-height: 1.2; font-weight: 600; }
 
-  .period { display: flex; align-items: center; gap: .25rem; margin-top: 1.75rem; }
+  .period { display: flex; align-items: center; gap: .25rem; margin-top: 2.5rem; }
   .period .icon:last-child { margin-right: -.6875rem; }
   .period h2 { font-size: 1.5rem; line-height: 1.2; font-weight: 500; margin-right: auto; }
   .hero { container-type: inline-size; }
   /* --chars is set in render(), so long amounts shrink instead of overflowing */
   #period-total { font-size: min(4rem, calc(165cqi / var(--chars, 1))); line-height: 1.1; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
-  #readout { min-height: 1.4em; margin-top: .25rem; }
+  #readout { min-height: 1.4em; margin-top: .5rem; }
 
-  #skyline { position: relative; height: var(--skyline-height); margin-top: 1rem; }
+  #skyline { position: relative; height: var(--skyline-height); margin-top: 2rem; }
   #bars { display: flex; height: 100%; }
   .day { position: relative; flex: 1; min-width: 0; max-width: 5rem; display: flex; align-items: flex-end; justify-content: center; }
   /* One pool of light shared by every bar: --light-x/y is the sun or moon as seen from this bar */
-  .day i { width: calc(100% - 2px); border-top: 3px solid var(--dusk);
+  .day i { width: 62%; border-top: 3px solid var(--dusk);
     background: radial-gradient(circle at var(--light-x) var(--light-y), var(--lit) calc(var(--body-size) * .35), var(--halo) calc(var(--body-size) * .5 + var(--reach) * .09), rgb(51 111 166 / .6) calc(var(--body-size) * .6 + var(--reach) * .22), rgb(51 111 166 / .14) calc(var(--reach) * .75)) border-box; }
   .sun .day i { --lit: rgb(242 138 78 / .78); --halo: rgb(219 136 158 / .68); }
   .moon .day i { --lit: rgb(255 255 255 / .85); --halo: rgb(168 196 230 / .75); }
@@ -83,13 +83,13 @@
   .day span { position: absolute; top: calc(100% + .5rem); left: 50%; transform: translateX(-50%); font-size: .9375rem; line-height: 1; color: var(--quiet); white-space: nowrap; }
   .day.chosen span, .day.now span { color: var(--ink); font-weight: 700; }
 
-  main.wrap { padding-top: 3.5rem; padding-bottom: 2rem; }
+  main.wrap { padding-top: 4rem; padding-bottom: 2rem; }
   .error { color: var(--alert); font-weight: 600; }
   .error:empty { display: none; }
   #problem { margin-bottom: 1.5rem; }
 
   /* Reads as a sentence: Spent 12.50 at McDonald's on 15 December */
-  .sentence { display: grid; gap: .75rem; }
+  .sentence { display: grid; gap: 1.25rem; }
   .field { display: grid; grid-template-columns: 4.75rem minmax(0, 1fr); align-items: baseline; }
   .field label { font-size: 1.5rem; }
   .field .error { margin-top: .375rem; font-size: 1.0625rem; }
@@ -97,7 +97,7 @@
     background: transparent; border: 0; border-bottom: 2px solid var(--dusk); border-radius: 0; }
   ::placeholder { color: var(--quiet); opacity: 1; font-weight: 400; }
   [aria-invalid=true] { border-bottom: 4px solid var(--alert); }
-  .sentence .primary { margin-top: .75rem; }
+  .sentence .primary { margin-top: 1rem; }
 
   #setup { display: grid; gap: 1.25rem; max-width: 28rem; padding-top: 2rem; }
   #setup h2 { text-wrap: balance; font-size: 2rem; line-height: 1.15; font-weight: 700; }
@@ -105,9 +105,9 @@
 
   #undo-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 2rem; }
   #undo-bar p { min-width: 0; overflow-wrap: anywhere; }
-  #list { margin-top: 2rem; }
+  #list { margin-top: 3rem; }
   /* The date sits once in the margin, like a wall calendar */
-  .date-entry { display: grid; grid-template-columns: 4rem minmax(0, 1fr); padding: .75rem 0; border-top: 1px solid var(--ripple); }
+  .date-entry { display: grid; grid-template-columns: 4rem minmax(0, 1fr); padding: 1.25rem 0; border-top: 1px solid var(--ripple); }
   .date-entry:first-child { border-top: 0; }
   .date-entry h3 { font-size: 1.0625rem; font-weight: 400; line-height: 1.2; padding-top: .375rem; }
   .date-entry h3 b { display: block; font-size: 1.5rem; font-weight: 600; }
@@ -119,9 +119,10 @@
   .sum .icon { color: var(--dusk); margin-left: .25rem; }
   .sum .icon:hover { color: var(--alert); }
   .day-total { color: var(--quiet); padding: .25rem 3rem .25rem 0; }
-  footer.wrap { padding-bottom: max(2rem, env(safe-area-inset-bottom)); color: var(--quiet); }
-  footer button { color: var(--ink); }
+  footer.wrap { padding-top: 1.5rem; padding-bottom: max(2rem, env(safe-area-inset-bottom)); color: var(--quiet); }
+  footer button { color: var(--ink); margin-top: .5rem; }
 
+  @media (max-width: 30rem) { #totals .amount { font-size: 1.3125rem; } }
   @media (max-width: 48rem) {
     /* Three long amounts do not fit side by side on a phone, so they become rows */
     #totals.long { grid-template-columns: 1fr; gap: 0; }
