@@ -99,16 +99,12 @@
   [aria-invalid=true] { border-bottom: 4px solid var(--alert); }
   .sentence .primary { margin-top: 1rem; }
 
-  /* The form folds open in place: grid rows animate from 0fr to its real height */
+  /* The form opens in place; GSAP slides the list down and drops the fields in (see toggleAdd) */
   #toggle-add { display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; }
-  #toggle-add svg { transition: rotate .3s ease; }
-  #toggle-add[aria-expanded=true] svg { rotate: 45deg; }
-  #add-panel { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .3s ease, opacity .3s ease; }
-  #add-panel.open { grid-template-rows: 1fr; opacity: 1; }
-  /* side padding keeps focus outlines from being clipped */
-  #add-panel > div { min-height: 0; overflow: hidden; margin: 0 -.5rem; padding: 0 .5rem; }
+  #toggle-add svg { transition: rotate .45s cubic-bezier(.34, 1.56, .64, 1); }
+  #toggle-add[aria-expanded=true] svg { rotate: 135deg; }
   #add { padding: 1.5rem 0 .5rem; }
-  @media (prefers-reduced-motion: reduce) { #add-panel, #toggle-add svg { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { #toggle-add svg { transition: none; } }
   #setup { display: grid; gap: 1.25rem; max-width: 28rem; padding-top: 2rem; }
   #setup h2 { text-wrap: balance; font-size: 2rem; line-height: 1.15; font-weight: 700; }
   #setup .primary { justify-self: start; }
@@ -191,7 +187,7 @@
 
   <div id="app" hidden>
     <button type="button" class="primary" id="toggle-add" aria-expanded="false" aria-controls="add-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span id="toggle-label">New expense</span></button>
-    <div id="add-panel" inert><div>
+    <div id="add-panel" hidden>
     <form class="sentence" id="add" novalidate aria-label="Add an expense">
       <div class="field">
         <label for="amount">Spent <span class="sr-only">this amount</span></label>
@@ -216,7 +212,7 @@
       </div>
       <button class="primary">Add expense</button>
     </form>
-    </div></div>
+    </div>
 
     <div id="undo-bar" hidden><p id="undo-text"></p><button type="button" class="link" id="undo">Undo</button></div>
     <div id="list"></div>
@@ -228,6 +224,8 @@
   <button type="button" class="link" id="change-currency">Change currency</button>
 </footer>
 
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" integrity="sha256-PRvqN0qxtwPMXEEFNY7sY8RGXv3Fc5MdwRbjSgoZDBs=" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/Flip.min.js" integrity="sha256-bpQ0kz6ytnNzlHzbMOcP26WbaLuPpIDfQlGRfHFXQZk=" crossorigin="anonymous"></script>
 <script src="periods.js"></script>
 <script>
   const KEY = "spending";
@@ -436,14 +434,48 @@
     $(id).setAttribute("aria-invalid", String(message !== ""));
   }
 
+  // Opening: the list below glides down (Flip, transforms only) while the fields drop in one by one.
+  // Closing: the fields lift away, then the list glides back up. Without GSAP or with reduced motion it just snaps.
+  let motion = null;
   function setAddOpen(open) {
+    const panel = $("add-panel");
+    const parts = [...$("add").children];
+    const below = [$("undo-bar"), $("list"), $("footer")];
     $("toggle-add").setAttribute("aria-expanded", String(open));
     $("toggle-label").textContent = open ? "Close" : "New expense";
-    $("add-panel").classList.toggle("open", open);
-    $("add-panel").inert = !open;
+    panel.inert = !open;
+    motion?.kill();
+    const animate = window.gsap && window.Flip && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!animate) { window.gsap?.set([...parts, ...below], { clearProps: "transform,opacity" }); panel.hidden = !open; return; }
+
+    gsap.fromTo("#toggle-add", { scale: .96 }, { scale: 1, duration: .5, ease: "back.out(3)" });
+    if (open) {
+      if (panel.hidden) {
+        const state = Flip.getState(below);
+        panel.hidden = false;
+        gsap.set(parts, { y: -18, opacity: 0 });
+        motion = gsap.timeline()
+          .add(Flip.from(state, { duration: .7, ease: "expo.out" }))
+          .to(parts, { y: 0, opacity: 1, duration: .55, ease: "back.out(1.6)", stagger: .07 }, .06);
+      } else {
+        // interrupted while closing: bring back the fields, and glide anything a killed Flip left mid-way
+        motion = gsap.timeline()
+          .to(parts, { y: 0, opacity: 1, duration: .4, ease: "power3.out" })
+          .to(below, { x: 0, y: 0, duration: .5, ease: "expo.out" }, 0);
+      }
+    } else if (!panel.hidden) {
+      motion = gsap.timeline()
+        .to(parts, { y: -12, opacity: 0, duration: .22, ease: "power2.in", stagger: { each: .04, from: "end" } })
+        .to(below, { x: 0, y: 0, duration: .3, ease: "power2.out" }, 0)
+        .call(() => {
+          const state = Flip.getState(below);
+          panel.hidden = true;
+          motion = Flip.from(state, { duration: .6, ease: "expo.out" });
+        });
+    }
   }
   $("toggle-add").onclick = () => {
-    const open = !$("add-panel").classList.contains("open");
+    const open = $("toggle-add").getAttribute("aria-expanded") !== "true";
     setAddOpen(open);
     if (open) $("amount").focus({ preventScroll: true });
   };
