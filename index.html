@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#a9d3f2">
+<title>Spending</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="Gabarito.ttf" as="font" type="font/ttf" crossorigin>
+<style>
+  @font-face { font-family: Gabarito; src: url("Gabarito.ttf"); font-weight: 400 900; font-display: swap; }
+  :root {
+    color-scheme: light;
+    --high-sky: #a9d3f2;
+    --low-sky: #dceffa;
+    --afterglow: #ffdcc2;
+    --sun: #ffc08f;
+    --moon: #fffdf3;
+    --body-size: 7rem;
+    --skyline-height: 13rem;
+    --dusk: #336fa6;
+    --ink: #17395c;
+    --water: #eef6fc;
+    --quiet: #48647f;
+    --ripple: #c3d9ea;
+    --alert: #a8102a;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--water); color: var(--ink); font: 1.0625rem/1.4 Gabarito, "Avenir Next", "Segoe UI", Roboto, sans-serif; }
+  h1, h2, h3, p, ul { margin: 0; padding: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  button { min-height: 2.75rem; padding: 0; background: none; border: 0; cursor: pointer; }
+  button svg { display: block; width: 1.375rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 2px; }
+  .wrap { max-width: 64rem; margin: 0 auto; padding: 0 1.25rem; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .icon { display: grid; place-items: center; flex: none; width: 2.75rem; }
+  .link { text-decoration: underline; text-underline-offset: .2em; font-weight: 600; }
+  .primary { min-height: 3.25rem; padding: 0 1.5rem; background: var(--ink); color: #fff; font-weight: 600; border-radius: 4px; }
+  .primary:hover { background: #0f2a47; }
+  button:disabled { opacity: .35; cursor: default; }
+
+  /* The sky ends at the horizon, where the skyline stands. overflow-x keeps the sun from widening the page.
+     Sunset and night are layers over the clear day, faded in by updateSky(). */
+  .sky { position: relative; isolation: isolate; padding-top: max(1rem, env(safe-area-inset-top)); overflow-x: clip;
+    background: linear-gradient(var(--high-sky), var(--low-sky) 60%, #fdf3ec); }
+  .sky::before, .sky::after { content: ""; position: absolute; inset: 0; z-index: -2; }
+  .sky::before { opacity: var(--warm, 0); background: linear-gradient(var(--high-sky), var(--low-sky) 50%, #fdf1ea 74%, var(--afterglow)); }
+  .sky::after { opacity: var(--night, 0); background: linear-gradient(#98c0e4, #bdd6ef 50%, #dddcf3); }
+  /* Cut off only at the horizon, so the sun and moon can rise and set behind it */
+  #heavens { position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: var(--skyline-height); clip-path: inset(-100vh -100vw 0); }
+  #body { position: absolute; width: var(--body-size); height: var(--body-size); border-radius: 50%; translate: -50% 50%; }
+  .sun #body { background: var(--sun); box-shadow: 0 0 3.5rem 1rem var(--afterglow); }
+  .moon #body { scale: .8; background: radial-gradient(circle at 70% 36%, transparent 47%, var(--moon) 48%); box-shadow: 0 0 3.5rem 1rem rgb(255 255 255 / .45); }
+
+  #totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+  #totals button { text-align: left; padding: .25rem 0; border-bottom: 4px solid transparent; }
+  #totals button:hover { border-color: rgb(23 57 92 / .25); }
+  #totals [aria-pressed=true] { border-color: var(--ink); }
+  #totals span { display: block; white-space: nowrap; }
+  #totals .amount { font-size: 1.5rem; line-height: 1.2; font-weight: 600; }
+
+  .period { display: flex; align-items: center; gap: .25rem; margin-top: 1.75rem; }
+  .period .icon:last-child { margin-right: -.6875rem; }
+  .period h2 { font-size: 1.5rem; line-height: 1.2; font-weight: 500; margin-right: auto; }
+  .hero { container-type: inline-size; }
+  /* --chars is set in render(), so long amounts shrink instead of overflowing */
+  #period-total { font-size: min(4rem, calc(165cqi / var(--chars, 1))); line-height: 1.1; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
+  #readout { min-height: 1.4em; margin-top: .25rem; }
+
+  #skyline { position: relative; height: var(--skyline-height); margin-top: 1rem; }
+  #bars { display: flex; height: 100%; }
+  .day { position: relative; flex: 1; min-width: 0; max-width: 5rem; display: flex; align-items: flex-end; justify-content: center; }
+  /* One pool of light shared by every bar: --light-x/y is the sun or moon as seen from this bar */
+  .day i { width: calc(100% - 2px); border-top: 3px solid var(--dusk);
+    background: radial-gradient(circle at var(--light-x) var(--light-y), var(--lit) calc(var(--body-size) * .35), var(--halo) calc(var(--body-size) * .5 + var(--reach) * .09), rgb(51 111 166 / .6) calc(var(--body-size) * .6 + var(--reach) * .22), rgb(51 111 166 / .14) calc(var(--reach) * .75)) border-box; }
+  .sun .day i { --lit: rgb(242 138 78 / .78); --halo: rgb(219 136 158 / .68); }
+  .moon .day i { --lit: rgb(255 255 255 / .85); --halo: rgb(168 196 230 / .75); }
+  .day.chosen i { border-top: 6px solid var(--ink); }
+  .day.picked { background: rgb(255 255 255 / .45); }
+  .day span { position: absolute; top: calc(100% + .5rem); left: 50%; transform: translateX(-50%); font-size: .9375rem; line-height: 1; color: var(--quiet); white-space: nowrap; }
+  .day.chosen span, .day.now span { color: var(--ink); font-weight: 700; }
+
+  main.wrap { padding-top: 3.5rem; padding-bottom: 2rem; }
+  .error { color: var(--alert); font-weight: 600; }
+  .error:empty { display: none; }
+  #problem { margin-bottom: 1.5rem; }
+
+  /* Reads as a sentence: Spent 12.50 at McDonald's on 15 December */
+  .sentence { display: grid; gap: .75rem; }
+  .field { display: grid; grid-template-columns: 4.75rem minmax(0, 1fr); align-items: baseline; }
+  .field label { font-size: 1.5rem; }
+  .field .error { margin-top: .375rem; font-size: 1.0625rem; }
+  input, select { width: 100%; min-width: 0; min-height: 3rem; padding: .25rem 0; font-size: 1.5rem; font-weight: 600;
+    background: transparent; border: 0; border-bottom: 2px solid var(--dusk); border-radius: 0; }
+  ::placeholder { color: var(--quiet); opacity: 1; font-weight: 400; }
+  [aria-invalid=true] { border-bottom: 4px solid var(--alert); }
+  .sentence .primary { margin-top: .75rem; }
+
+  #setup { display: grid; gap: 1.25rem; max-width: 28rem; padding-top: 2rem; }
+  #setup h2 { text-wrap: balance; font-size: 2rem; line-height: 1.15; font-weight: 700; }
+  #setup .primary { justify-self: start; }
+
+  #undo-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 2rem; }
+  #undo-bar p { min-width: 0; overflow-wrap: anywhere; }
+  #list { margin-top: 2rem; }
+  /* The date sits once in the margin, like a wall calendar */
+  .date-entry { display: grid; grid-template-columns: 4rem minmax(0, 1fr); padding: .75rem 0; border-top: 1px solid var(--ripple); }
+  .date-entry:first-child { border-top: 0; }
+  .date-entry h3 { font-size: 1.0625rem; font-weight: 400; line-height: 1.2; padding-top: .375rem; }
+  .date-entry h3 b { display: block; font-size: 1.5rem; font-weight: 600; }
+  .date-entry ul { list-style: none; }
+  .date-entry li, .day-total { display: flex; flex-wrap: wrap; align-items: center; column-gap: .75rem; }
+  /* A large amount drops below the place instead of squeezing it */
+  .place { flex: 1 1 5rem; min-width: 0; overflow-wrap: anywhere; }
+  .sum { display: flex; align-items: center; margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sum .icon { color: var(--dusk); margin-left: .25rem; }
+  .sum .icon:hover { color: var(--alert); }
+  .day-total { color: var(--quiet); padding: .25rem 3rem .25rem 0; }
+  footer.wrap { padding-bottom: max(2rem, env(safe-area-inset-bottom)); color: var(--quiet); }
+  footer button { color: var(--ink); }
+
+  @media (max-width: 48rem) {
+    /* Three long amounts do not fit side by side on a phone, so they become rows */
+    #totals.long { grid-template-columns: 1fr; gap: 0; }
+    #totals.long button { display: flex; align-items: baseline; justify-content: space-between; }
+    #totals.long .amount { font-size: 1.25rem; }
+  }
+  @media (min-width: 56rem) {
+    :root { --body-size: 10rem; --skyline-height: 18rem; }
+    #totals { max-width: 44rem; }
+    .sentence { grid-template-columns: 13rem minmax(0, 1fr) 14rem auto; column-gap: 1rem; align-items: start; }
+    .field { grid-template-columns: auto minmax(0, 1fr); column-gap: .75rem; }
+    .sentence .primary { margin-top: 0; }
+    .date-entry { grid-template-columns: 7rem minmax(0, 1fr); }
+  }
+  @media (forced-colors: active) { .day i { background: CanvasText; } .day.chosen i { background: Highlight; } #totals [aria-pressed=true] { border-color: Highlight; } }
+</style>
+</head>
+<body>
+<header class="sky" id="sky">
+  <div id="heavens" aria-hidden="true"><div id="body"></div></div>
+  <div class="wrap">
+    <h1 class="sr-only">Spending</h1>
+
+    <form id="setup" hidden>
+      <h2 id="setup-title">Which currency do you spend in?</h2>
+      <select id="currency" required aria-labelledby="setup-title"><option value="">Select a currency</option></select>
+      <p>This only sets the symbol. Amounts are never converted.</p>
+      <button class="primary">Save currency</button>
+    </form>
+
+    <div id="summary" hidden>
+      <div id="totals" role="group" aria-label="Show spending for">
+        <button type="button" data-kind="day"><span>Today</span><span class="amount" id="total-day"></span></button>
+        <button type="button" data-kind="week"><span>This week</span><span class="amount" id="total-week"></span></button>
+        <button type="button" data-kind="month"><span>This month</span><span class="amount" id="total-month"></span></button>
+      </div>
+      <div class="period">
+        <h2 id="history-title" tabindex="-1" aria-live="polite"></h2>
+        <button type="button" class="icon" id="previous" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
+        <button type="button" class="icon" id="next" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5 7 7-7 7"/></svg></button>
+      </div>
+      <div class="hero"><p id="period-total"></p></div>
+      <p id="readout"></p>
+    </div>
+
+    <div id="skyline">
+      <div id="bars" role="img"></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="error" id="problem" role="alert"></p>
+  <p class="sr-only" id="status" role="status"></p>
+
+  <div id="app" hidden>
+    <form class="sentence" id="add" novalidate aria-label="Add an expense">
+      <div class="field">
+        <label for="amount">Spent <span class="sr-only">this amount</span></label>
+        <div>
+          <input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-describedby="amount-error">
+          <p class="error" id="amount-error"></p>
+        </div>
+      </div>
+      <div class="field">
+        <label for="place">at <span class="sr-only">this place</span></label>
+        <div>
+          <input id="place" maxlength="80" autocomplete="off" placeholder="McDonald’s" aria-describedby="place-error">
+          <p class="error" id="place-error"></p>
+        </div>
+      </div>
+      <div class="field">
+        <label for="date">on <span class="sr-only">this date</span></label>
+        <div>
+          <input id="date" type="date" min="2000-01-01" aria-describedby="date-error">
+          <p class="error" id="date-error"></p>
+        </div>
+      </div>
+      <button class="primary">Add expense</button>
+    </form>
+
+    <div id="undo-bar" hidden><p id="undo-text"></p><button type="button" class="link" id="undo">Undo</button></div>
+    <div id="list"></div>
+  </div>
+</main>
+
+<footer class="wrap" id="footer" hidden>
+  <p>Your spending is saved only in this browser, on this device. Clearing browser data erases it.</p>
+  <button type="button" class="link" id="change-currency">Change currency</button>
+</footer>
+
+<script src="periods.js"></script>
+<script>
+  const KEY = "spending";
+  const $ = (id) => document.getElementById(id);
+
+  let data = { currency: "", expenses: [] };
+  let today = toDateString(new Date());
+  let kind = "month";
+  let viewed = today; // any date inside the period shown in History
+  let removed = null;
+  let choosingCurrency = false;
+
+  function read() {
+    const text = localStorage.getItem(KEY);
+    if (text === null) return { currency: "", expenses: [] };
+    const saved = JSON.parse(text);
+    const valid = typeof saved.currency === "string" && saved.expenses.every((e) =>
+      Number.isSafeInteger(e.id) && Number.isSafeInteger(e.amount) &&
+      typeof e.place === "string" && /^\d{4}-\d\d-\d\d$/.test(e.date));
+    if (!valid) throw new Error("Saved data has an unexpected shape");
+    return saved;
+  }
+
+  // Re-reads before writing, so another open tab's entries are kept.
+  function save(change) {
+    try {
+      const latest = read();
+      change(latest);
+      localStorage.setItem(KEY, JSON.stringify(latest));
+      data = latest;
+      $("problem").textContent = "";
+      return true;
+    } catch (error) {
+      console.error(error);
+      $("problem").textContent = "That change was not saved. Check that this browser allows site data and has free space, then try again.";
+      $("problem").scrollIntoView({ block: "center" });
+      return false;
+    }
+  }
+
+  const formatter = () => new Intl.NumberFormat(undefined, {
+    style: "currency", currency: data.currency, minimumFractionDigits: 2, maximumFractionDigits: 2,
+  });
+  const money = (amount) => formatter().format(amount / 100);
+
+  const shortDate = (date) => parseDate(date).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+
+  function make(tag, className, text) {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = text;
+    return element;
+  }
+
+  function periodName() {
+    const { start, end } = periodRange(kind, viewed);
+    if (kind === "month") return parseDate(start).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    if (kind === "day") return parseDate(start).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" })
+      .formatRange(parseDate(start), parseDate(end));
+  }
+
+  function row(expense) {
+    const li = document.createElement("li");
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "icon";
+    remove.title = "Delete";
+    remove.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+    remove.setAttribute("aria-label", `Delete ${expense.place}, ${money(expense.amount)}, ${shortDate(expense.date)}`);
+    remove.onclick = () => deleteExpense(expense);
+    const sum = make("div", "sum", money(expense.amount));
+    sum.append(remove);
+    li.append(make("span", "place", expense.place), sum);
+    return li;
+  }
+
+  function dateEntry(date, expenses) {
+    const section = make("section", "date-entry", "");
+    const heading = make("h3", "", "");
+    heading.append(make("b", "", parseDate(date).getDate()),
+      parseDate(date).toLocaleDateString(undefined, { weekday: "short" }));
+    heading.setAttribute("aria-label", shortDate(date));
+    const entries = document.createElement("div");
+    const ul = document.createElement("ul");
+    ul.append(...expenses.map(row));
+    entries.append(ul);
+    if (expenses.length > 1) {
+      const dayTotal = make("p", "day-total", "Day total");
+      dayTotal.append(make("span", "sum", money(total(expenses))));
+      entries.append(dayTotal);
+    }
+    section.append(heading, entries);
+    return section;
+  }
+
+  // Places the sun or moon by the device's clock and lights each bar by its distance from it.
+  function updateSky(now = new Date()) {
+    const sky = skyAt(now.getHours() + now.getMinutes() / 60);
+    $("sky").classList.toggle("sun", sky.body === "sun");
+    $("sky").classList.toggle("moon", sky.body === "moon");
+    $("sky").style.setProperty("--warm", sky.warm);
+    $("sky").style.setProperty("--night", sky.night);
+
+    const scene = $("heavens").getBoundingClientRect();
+    const size = $("body").offsetWidth;
+    const x = sky.across * scene.width;
+    const y = sky.height * (scene.height - size / 2); // above the horizon
+    $("body").style.left = `${x}px`;
+    $("body").style.bottom = `${y}px`;
+    $("bars").style.setProperty("--reach", `${scene.width}px`);
+    for (const bar of $("bars").querySelectorAll("i")) {
+      const box = bar.getBoundingClientRect();
+      bar.style.setProperty("--light-x", `${scene.left + x - box.left}px`);
+      bar.style.setProperty("--light-y", `${scene.bottom - y - box.top}px`);
+    }
+  }
+
+  function drawSkyline() {
+    // A single day is shown within its week.
+    const scale = kind === "month" ? "month" : "week";
+    const days = dailyTotals(data.expenses, scale, viewed).filter((d) => d.date <= today);
+    const chosen = kind === "day" ? viewed : today;
+    const todayIndex = days.findIndex((d) => d.date === today);
+    const highest = days.reduce((a, b) => (b.amount > a.amount ? b : a));
+    const summary = highest.amount > 0
+      ? `${kind === "day" ? "Week’s highest" : "Highest day"}: ${shortDate(highest.date)}, ${money(highest.amount)}`
+      : data.expenses.length === 0 ? "Nothing spent yet. Add your first expense below." : "Nothing recorded for this period.";
+    $("readout").textContent = summary;
+    $("bars").setAttribute("aria-label", `Spending per day. ${summary}`);
+    $("bars").onpointerleave = (event) => { if (event.pointerType === "mouse") pick(null, summary); };
+    $("bars").replaceChildren(...days.map((d, i) => {
+      const day = make("div", `day${d.date === chosen ? " chosen" : ""}${i === todayIndex ? " now" : ""}`, "");
+      if (d.amount > 0) {
+        const building = document.createElement("i");
+        building.style.height = `max(3px, ${(d.amount / highest.amount) * 100}%)`;
+        day.append(building);
+      }
+      // Past 10 days there is only room to label one day a week, keeping clear of "Today".
+      const roomy = days.length <= 10 || (i % 7 === 0 && (todayIndex < 0 || todayIndex - i > 3));
+      if (i === todayIndex) day.append(make("span", "", "Today"));
+      else if (scale === "week") day.append(make("span", "", parseDate(d.date).toLocaleDateString(undefined, { weekday: "short" })));
+      else if (roomy) day.append(make("span", "", i + 1));
+      day.onpointerenter = () => pick(day, `${shortDate(d.date)}: ${money(d.amount)}`);
+      return day;
+    }));
+    updateSky();
+  }
+
+  function pick(day, text) {
+    $("bars").querySelector(".picked")?.classList.remove("picked");
+    day?.classList.add("picked");
+    $("readout").textContent = text;
+  }
+
+  function render() {
+    const ready = data.currency !== "" && !choosingCurrency;
+    $("setup").hidden = ready;
+    $("summary").hidden = $("bars").hidden = $("app").hidden = $("footer").hidden = !ready;
+    if (!ready) return;
+
+    for (const button of $("totals").children) {
+      const k = button.dataset.kind;
+      $(`total-${k}`).textContent = money(total(inPeriod(data.expenses, k, today)));
+      button.setAttribute("aria-pressed", k === kind);
+    }
+    $("totals").classList.toggle("long", $("total-month").textContent.length > 9);
+
+    const shown = inPeriod(data.expenses, kind, viewed)
+      .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+    const dates = [...new Set(shown.map((e) => e.date))];
+    $("history-title").textContent = periodName();
+    $("period-total").textContent = money(total(shown));
+    $("period-total").style.setProperty("--chars", $("period-total").textContent.length);
+    $("list").replaceChildren(...dates.map((date) => dateEntry(date, shown.filter((e) => e.date === date))));
+    drawSkyline();
+    $("next").disabled = periodRange(kind, viewed).end >= today;
+    $("undo-bar").hidden = !removed;
+    if (removed) $("undo-text").textContent = `Deleted ${removed.place}, ${money(removed.amount)}`;
+  }
+
+  function announce(message) {
+    const sums = ["day", "week", "month"].map((k) => money(total(inPeriod(data.expenses, k, today))));
+    $("status").textContent = `${message}. Today ${sums[0]}, this week ${sums[1]}, this month ${sums[2]}.`;
+  }
+
+  function deleteExpense(expense) {
+    if (!save((d) => { d.expenses = d.expenses.filter((e) => e.id !== expense.id); })) return;
+    removed = expense;
+    render();
+    announce(`Deleted ${expense.place}`);
+    $("undo").focus();
+  }
+
+  $("undo").onclick = () => {
+    const expense = removed;
+    if (!save((d) => { if (!d.expenses.some((e) => e.id === expense.id)) d.expenses.push(expense); })) return;
+    removed = null;
+    render();
+    announce(`Restored ${expense.place}`);
+    $("history-title").focus({ preventScroll: true });
+  };
+
+  function setError(id, message) {
+    $(`${id}-error`).textContent = message;
+    $(id).setAttribute("aria-invalid", String(message !== ""));
+  }
+
+  $("add").onsubmit = (event) => {
+    event.preventDefault();
+    refreshToday();
+    const amount = parseAmount($("amount").value);
+    const place = $("place").value.trim();
+    const date = $("date").value;
+    setError("amount", amount === null ? "Enter an amount above 0, like 12.50, without thousands separators." : "");
+    setError("place", place === "" ? "Enter where you spent it." : "");
+    setError("date", date < "2000-01-01" ? "Enter a valid date from 2000 onwards." : date > today ? "Choose today or an earlier date." : "");
+    const invalid = $("add").querySelector("[aria-invalid=true]");
+    if (invalid) return invalid.focus();
+
+    const saved = save((d) => {
+      const id = d.expenses.reduce((max, e) => Math.max(max, e.id + 1), Date.now());
+      d.expenses.push({ id, amount, place, date });
+    });
+    if (!saved) return;
+    $("add").reset();
+    $("date").value = today;
+    viewed = date; // show the new entry in History
+    removed = null;
+    render();
+    announce(`Added ${place}, ${money(amount)}`);
+    $("amount").focus();
+  };
+
+  for (const button of $("totals").children) {
+    button.onclick = () => { kind = button.dataset.kind; viewed = today; render(); };
+  }
+  function move(count) {
+    viewed = stepPeriod(kind, viewed, count);
+    const { start, end } = periodRange(kind, viewed);
+    if (start <= today && today <= end) viewed = today;
+    render();
+    if ($("next").disabled && count > 0) $("previous").focus();
+  }
+  $("previous").onclick = () => move(-1);
+  $("next").onclick = () => move(1);
+
+  $("setup").onsubmit = (event) => {
+    event.preventDefault();
+    const currency = $("currency").value;
+    if (!save((d) => { d.currency = currency; })) return;
+    choosingCurrency = false;
+    render();
+    $("amount").focus();
+  };
+  $("change-currency").onclick = () => {
+    choosingCurrency = true;
+    $("currency").value = data.currency;
+    render();
+    $("currency").focus();
+  };
+
+  function refreshToday() {
+    const now = toDateString(new Date());
+    if ($("date").value === today) $("date").value = now;
+    if (viewed === today) viewed = now;
+    today = now;
+    $("date").max = now;
+  }
+
+  function load() {
+    refreshToday();
+    try {
+      data = read();
+      $("problem").textContent = "";
+    } catch (error) {
+      console.error(error);
+      $("problem").textContent = "Your saved spending could not be read, so nothing can be added right now. The saved data has not been changed. Check that this browser allows site data, then reload.";
+      $("setup").hidden = $("summary").hidden = $("bars").hidden = $("app").hidden = $("footer").hidden = true;
+      return;
+    }
+    render();
+  }
+
+  const names = new Intl.DisplayNames(undefined, { type: "currency" });
+  $("currency").append(...Intl.supportedValuesOf("currency")
+    .map((code) => new Option(`${names.of(code)} (${code})`, code))
+    .sort((a, b) => a.text.localeCompare(b.text)));
+
+  $("date").value = today;
+  new ResizeObserver(() => updateSky()).observe($("heavens"));
+  setInterval(updateSky, 60_000);
+  addEventListener("storage", load);
+  addEventListener("focus", load);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+  load();
+</script>
+</body>
+</html>
