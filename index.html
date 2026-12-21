@@ -44,13 +44,48 @@
 
   /* The sky ends at the horizon, where the skyline stands. overflow-x keeps the sun from widening the page.
      Sunset and night are layers over the clear day, faded in by updateSky(). */
-  .sky { position: relative; isolation: isolate; padding-top: max(2rem, calc(env(safe-area-inset-top) + 1rem)); overflow-x: clip;
-    background: linear-gradient(var(--high-sky), var(--low-sky) 60%, #fdf3ec); }
+  /* A bay at golden hour: sky, drifting clouds, sun or moon, two mountain ranges, then the bars on the shore and the sea below.
+     Every colour leans warm near sunrise and sunset (--warm) and cool at night (--night), both set by updateSky(). */
+  .sky { --sea: 4.5rem; position: relative; isolation: isolate; overflow: clip;
+    padding: max(2rem, calc(env(safe-area-inset-top) + 1rem)) 0 var(--sea);
+    background: linear-gradient(var(--high-sky), var(--low-sky) 45%, #ebe6f7 72%, #fdeee4);
+    --mix-warm: calc(var(--warm, 0) * 100%); --mix-night: calc(var(--night, 0) * 100%);
+    --cloud: color-mix(in oklab, color-mix(in oklab, #fff, #fde6ee var(--mix-warm)), #c9d5ef var(--mix-night));
+    --cloud-lit: color-mix(in oklab, color-mix(in oklab, #fde3d3, #ffbd96 var(--mix-warm)), #e4e1f6 var(--mix-night));
+    --far: color-mix(in oklab, color-mix(in oklab, #c3cfee, #d3a6c8 var(--mix-warm)), #8194c6 var(--mix-night));
+    --far-lit: color-mix(in oklab, color-mix(in oklab, #dbe3f7, #efc4d3 var(--mix-warm)), #9fb0da var(--mix-night));
+    --near: color-mix(in oklab, color-mix(in oklab, #a6b9e4, #b487b2 var(--mix-warm)), #687fb6 var(--mix-night));
+    --near-lit: color-mix(in oklab, color-mix(in oklab, #c2d0ee, #d6a3c0 var(--mix-warm)), #8396c8 var(--mix-night));
+    --sea-top: color-mix(in oklab, color-mix(in oklab, #b7d1ec, #e3bad2 var(--mix-warm)), #a5b8e0 var(--mix-night)); }
   .sky::before, .sky::after { content: ""; position: absolute; inset: 0; z-index: -2; }
-  .sky::before { opacity: var(--warm, 0); background: linear-gradient(var(--high-sky), var(--low-sky) 50%, #fdf1ea 74%, var(--afterglow)); }
-  .sky::after { opacity: var(--night, 0); background: linear-gradient(#98c0e4, #bdd6ef 50%, #dddcf3); }
-  /* Cut off only at the horizon, so the sun and moon can rise and set behind it */
-  #heavens { position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: var(--skyline-height); clip-path: inset(-100vh -100vw 0); }
+  .sky::before { opacity: var(--warm, 0); background: linear-gradient(#b7b4ea, #e6c0dd 38%, #ffd0c2 66%, #ffe3b8); }
+  .sky::after { opacity: var(--night, 0); background: linear-gradient(#8fa9de, #aebfe8 50%, #d3cdef); }
+  /* Cut off only at the horizon, so the sun and moon can set behind the mountains */
+  #heavens { position: absolute; z-index: -1; left: 0; right: 0; bottom: var(--sea); height: var(--skyline-height); clip-path: inset(-100vh -100vw 0); }
+  #heavens > * { position: absolute; }
+  /* Scroll parallax moves these with `translate`, so their own animations keep `transform` */
+  #clouds { inset: 0; }
+  .cloud { position: absolute; overflow: visible; }
+  .cloud .body { fill: var(--cloud); }
+  .cloud .lit { fill: var(--cloud-lit); }
+  .c1 { width: 9rem; left: 4%; bottom: 118%; }
+  .c2 { width: 13rem; left: 55%; bottom: 158%; }
+  .c3 { width: 13rem; left: 34%; bottom: 104%; opacity: .85; }
+  .c4 { width: 8rem; left: 80%; bottom: 96%; }
+  .range { left: 0; bottom: 0; width: 100%; }
+  #far { height: 42%; }
+  #near { height: 22%; }
+  #far .base { fill: var(--far); } #far .lit { fill: var(--far-lit); }
+  #near .base { fill: var(--near); } #near .lit { fill: var(--near-lit); }
+  #birds { width: 3.5rem; left: 64%; bottom: 128%; fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; opacity: .45; }
+  .moon #birds { display: none; }
+  #sea { position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: var(--sea); background: linear-gradient(var(--sea-top), var(--water)); }
+  /* A path of broken light on the water under the sun or moon */
+  #glint { position: absolute; top: 0; left: var(--glint-x, 50%); width: calc(var(--body-size) * .7); height: 100%; translate: -50% 0;
+    background: repeating-linear-gradient(transparent 0 5px, var(--glint) 5px 7px);
+    mask-image: radial-gradient(ellipse 50% 100% at 50% 0, #000 30%, transparent); -webkit-mask-image: radial-gradient(ellipse 50% 100% at 50% 0, #000 30%, transparent); }
+  .sun #glint { --glint: rgb(255 214 170 / .9); }
+  .moon #glint { --glint: rgb(255 255 255 / .8); }
   #body { position: absolute; width: var(--body-size); height: var(--body-size); border-radius: 50%; translate: -50% 50%; }
   .sun #body { background: var(--sun); box-shadow: 0 0 3.5rem 1rem var(--afterglow); }
   .moon #body { scale: .8; background: radial-gradient(circle at 70% 36%, transparent 47%, var(--moon) 48%); box-shadow: 0 0 3.5rem 1rem rgb(255 255 255 / .45); }
@@ -80,10 +115,28 @@
   .moon .day i { --lit: rgb(255 255 255 / .85); --halo: rgb(168 196 230 / .75); }
   .day.chosen i { border-top: 6px solid var(--ink); }
   .day.picked { background: rgb(255 255 255 / .45); }
-  .day span { position: absolute; top: calc(100% + .5rem); left: 50%; transform: translateX(-50%); font-size: .9375rem; line-height: 1; color: var(--quiet); white-space: nowrap; }
+  .day span { position: absolute; top: calc(100% + .5rem); left: 50%; transform: translateX(-50%); font-size: .9375rem; line-height: 1; color: var(--ink); white-space: nowrap; }
   .day.chosen span, .day.now span { color: var(--ink); font-weight: 700; }
 
-  main.wrap { padding-top: 4rem; padding-bottom: 2rem; }
+  /* The bars mirrored in the sea, in broken stripes like ripples. Flipped around its middle, so bases meet at the horizon. */
+  #reflection { position: absolute; top: 100%; left: 0; right: 0; height: 100%; display: flex; scale: 1 -1; pointer-events: none;
+    mask-image: linear-gradient(to top, rgb(0 0 0 / .3), transparent 30%); -webkit-mask-image: linear-gradient(to top, rgb(0 0 0 / .3), transparent 30%); }
+  #reflection i { border: 0; background: repeating-linear-gradient(var(--dusk) 0 2px, transparent 2px 6px); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .c1, .c3 { animation: drift 70s ease-in-out infinite alternate; }
+    .c2, .c4 { animation: drift 90s ease-in-out infinite alternate-reverse; }
+    #birds { animation: glide 46s ease-in-out infinite alternate; }
+    #birds path { animation: flap 1.4s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+    #birds path:nth-child(2) { animation-delay: -.5s; } #birds path:nth-child(3) { animation-delay: -.9s; }
+    #glint { animation: shimmer 2.6s linear infinite; }
+  }
+  @keyframes drift { to { transform: translateX(12vw); } }
+  @keyframes glide { to { transform: translate(-38vw, 1.25rem); } }
+  @keyframes flap { to { transform: scaleY(.55); } }
+  @keyframes shimmer { to { background-position: 0 14px; } }
+
+  main.wrap { padding-top: 2.5rem; padding-bottom: 2rem; }
   .error { color: var(--alert); font-weight: 600; }
   .error:empty { display: none; }
   #problem { margin-bottom: 1.5rem; }
@@ -149,7 +202,31 @@
 </head>
 <body>
 <header class="sky" id="sky">
-  <div id="heavens" aria-hidden="true"><div id="body"></div></div>
+  <div id="heavens" aria-hidden="true">
+    <svg width="0" height="0">
+      <defs>
+        <g id="cloud-a"><circle cx="40" cy="40" r="20"/><circle cx="76" cy="27" r="27"/><circle cx="116" cy="32" r="23"/><circle cx="150" cy="41" r="17"/><rect x="18" y="38" width="152" height="22" rx="11"/></g>
+        <g id="cloud-b"><circle cx="64" cy="30" r="14"/><circle cx="102" cy="23" r="19"/><circle cx="142" cy="29" r="13"/><rect x="0" y="28" width="250" height="14" rx="7"/></g>
+      </defs>
+    </svg>
+    <div id="clouds">
+      <svg class="cloud c1" viewBox="0 0 190 66"><use href="#cloud-a" class="lit" y="5"/><use href="#cloud-a" class="body"/></svg>
+      <svg class="cloud c2" viewBox="0 0 190 66"><use href="#cloud-a" class="lit" y="5"/><use href="#cloud-a" class="body"/></svg>
+      <svg class="cloud c4" viewBox="0 0 250 48"><use href="#cloud-b" class="lit" y="4"/><use href="#cloud-b" class="body"/></svg>
+    </div>
+    <div id="body"></div>
+    <svg class="cloud c3" viewBox="0 0 250 48"><use href="#cloud-b" class="lit" y="4"/><use href="#cloud-b" class="body"/></svg>
+    <svg id="birds" viewBox="0 0 56 26"><path d="M2 9q4-5 8 0q4-5 8 0"/><path d="M24 3q3.5-4 7 0q3.5-4 7 0"/><path d="M38 19q3-3.5 6 0q3-3.5 6 0"/></svg>
+    <svg class="range" id="far" viewBox="0 0 1200 100" preserveAspectRatio="none">
+      <path class="base" d="M0 100V62L70 40 130 55 210 18 290 50 360 38 450 70 540 30 610 8 700 45 790 35 880 60 960 22 1040 48 1120 36 1200 52V100Z"/>
+      <path class="lit" d="M70 40 0 62V100H55ZM210 18 130 55 120 100H195ZM360 38 290 50 285 100H345ZM540 30 450 70 445 100H525ZM610 8 540 30 525 100H595ZM790 35 700 45 700 100H775ZM960 22 880 60 875 100H945ZM1120 36 1040 48 1040 100H1105Z"/>
+    </svg>
+    <svg class="range" id="near" viewBox="0 0 1200 100" preserveAspectRatio="none">
+      <path class="base" d="M0 100V70L90 50 170 72 260 44 350 66 430 58 520 80 610 52 700 74 800 46 900 70 980 60 1080 78 1200 56V100Z"/>
+      <path class="lit" d="M90 50 0 70V100H75ZM260 44 170 72 165 100H245ZM430 58 350 66 345 100H415ZM610 52 520 80 515 100H595ZM800 46 700 74 695 100H785ZM980 60 900 70 895 100H965ZM1200 56 1080 78 1075 100H1200Z"/>
+    </svg>
+  </div>
+  <div id="sea" aria-hidden="true"><div id="glint"></div></div>
   <div class="wrap">
     <h1 class="sr-only">Spending</h1>
 
@@ -176,6 +253,7 @@
     </div>
 
     <div id="skyline">
+      <div id="reflection" aria-hidden="true"></div>
       <div id="bars" role="img"></div>
     </div>
   </div>
@@ -335,6 +413,7 @@
     const x = sky.across * scene.width;
     const y = sky.height * (scene.height - size / 2); // above the horizon
     $("body").style.left = `${x}px`;
+    $("sky").style.setProperty("--glint-x", `${x}px`);
     $("body").style.bottom = `${y}px`;
     $("bars").style.setProperty("--reach", `${scene.width}px`);
     for (const bar of $("bars").querySelectorAll("i")) {
@@ -371,6 +450,11 @@
       else if (roomy) day.append(make("span", "", i + 1));
       day.onpointerenter = () => pick(day, `${shortDate(d.date)}: ${money(d.amount)}`);
       return day;
+    }));
+    $("reflection").replaceChildren(...[...$("bars").children].map((day) => {
+      const copy = day.cloneNode(true);
+      copy.querySelector("span")?.remove();
+      return copy;
     }));
     updateSky();
   }
@@ -570,6 +654,19 @@
   $("date").value = today;
   new ResizeObserver(() => updateSky()).observe($("heavens"));
   setInterval(updateSky, 60_000);
+  // Depth: farther layers sink behind the horizon more slowly as the page scrolls
+  if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+    const depths = [["clouds", .32], ["far", .16], ["near", .07]];
+    let queued = false;
+    addEventListener("scroll", () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        for (const [id, k] of depths) $(id).style.translate = `0 ${Math.round(scrollY * k)}px`;
+      });
+    }, { passive: true });
+  }
   addEventListener("storage", load);
   addEventListener("focus", load);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
