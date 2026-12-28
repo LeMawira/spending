@@ -1,7 +1,7 @@
 import unittest
 from datetime import date
 
-from periods import daily_totals, in_period, parse_amount, parse_date, period_range, sky_at, step_period, total
+from periods import daily_totals, in_period, parse_amount, parse_date, period_range, step_period, total
 
 
 class PeriodTests(unittest.TestCase):
@@ -62,17 +62,6 @@ class PeriodTests(unittest.TestCase):
         self.assertEqual(days[1], {"date": date(2028, 2, 2), "amount": 0})
         self.assertEqual(days[28], {"date": date(2028, 2, 29), "amount": 15})
         self.assertEqual(total(days), total(in_period(expenses, "month", date(2028, 2, 10))))
-
-    def test_the_sun_crosses_by_day_and_the_moon_by_night(self):
-        self.assertEqual(sky_at(6), {"body": "sun", "across": 0, "height": 0, "warm": 1, "night": 0})
-        self.assertEqual(sky_at(12), {"body": "sun", "across": 0.5, "height": 1, "warm": 0, "night": 0})
-        self.assertEqual(sky_at(18), {"body": "moon", "across": 0, "height": 0, "warm": 1, "night": 0})
-        self.assertEqual(sky_at(0), {"body": "moon", "across": 0.5, "height": 1, "warm": 0, "night": 1})
-        self.assertEqual(sky_at(3)["across"], 0.75)
-        for hour, body in [(5 + 59 / 60, "moon"), (17 + 59 / 60, "sun")]:
-            sky = sky_at(hour)
-            self.assertEqual(sky["body"], body)
-            self.assertTrue(sky["across"] > 0.99 and sky["night"] < 0.01 and sky["warm"] > 0.99)
 
 
 if __name__ == "__main__":

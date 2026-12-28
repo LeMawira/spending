@@ -96,7 +96,7 @@ class AppTests(unittest.TestCase):
         ]}))
         page = self.browser.get("/?kind=month&date=2026-11-15").text
         self.assertIn("November 2026", page)
-        self.assertIn('id="period-total" style="--chars: 6">€12.50<', page)
+        self.assertIn('id="period-total">€12.50<', page)
 
     def test_strange_addresses_still_show_a_page(self):
         for query in ["kind=year", "date=nonsense", "date=0001-01-01", "date=9999-12-31", "kind=week&date=2000-01-01"]:

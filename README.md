@@ -24,7 +24,7 @@ Run the tests with `.venv/bin/python -m unittest`.
 ## Which file does what
 | File | What it does |
 |---|---|
-| `periods.py` | Dates, totals and the sun's position. Plain Python, so start here |
+| `periods.py` | Dates and totals. Plain Python, so start here |
 | `storage.py` | Reads and writes `spending.json`, where your expenses are kept |
 | `app.py` | Receives requests from the browser and decides what to send back |
 | `templates/index.html` | The page, with gaps that Python fills in |

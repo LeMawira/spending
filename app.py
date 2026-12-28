@@ -2,15 +2,14 @@
 
 import secrets
 import time
-from datetime import date, datetime
+from datetime import date
 
 from babel.dates import format_date, format_interval
 from babel.numbers import format_currency, get_currency_name, list_currencies
 from flask import Flask, flash, get_flashed_messages, redirect, render_template, request, session, url_for
 
 import storage
-from periods import (daily_totals, in_period, parse_amount, parse_date, period_range, sky_at,
-                     step_period, total)
+from periods import daily_totals, in_period, parse_amount, parse_date, period_range, step_period, total
 
 LOCALE = "en_GB"  # decides how dates and money are written
 EARLIEST = date(2000, 1, 1)
@@ -86,7 +85,7 @@ def group_by_date(expenses):
             for day, group in groups.items()]
 
 
-def skyline(data, kind, viewed):
+def chart(data, kind, viewed):
     """The bars of the chart, and the sentence above them."""
     today = date.today()
     scale = "month" if kind == "month" else "week"  # a single day is shown within its week
@@ -111,7 +110,6 @@ def skyline(data, kind, viewed):
             "label": label,
             "percent": day["amount"] / highest["amount"] * 100 if day["amount"] else 0,
             "tooltip": f"{short_date(day['date'])}: {money(day['amount'], data['currency'])}",
-            "is_today": is_today,
             "is_chosen": day["date"] == chosen,
         })
 
@@ -127,32 +125,26 @@ def skyline(data, kind, viewed):
 
 # ---------- Building the page ----------
 
-def current_sky():
-    now = datetime.now()
-    return sky_at(now.hour + now.minute / 60)
-
-
 def show_problem(message):
     """The page with only an error message on it."""
-    return render_template("index.html", sky=current_sky(), problem=message), 500
+    return render_template("index.html", problem=message), 500
 
 
 def show_page(data, errors=None, typed=None, problem=""):
     """Work out every value the page needs, then let the template turn them into HTML.
 
-    errors and typed are only given when the "New expense" form has to be shown again.
+    errors and typed are only given when the "Add an expense" form has to be shown again.
     """
     if data["currency"] == "" or "change_currency" in request.args:
         currencies = [(code, f"{get_currency_name(code, locale=LOCALE)} ({code})")
                       for code in list_currencies(LOCALE)]
         currencies.sort(key=lambda pair: pair[1].casefold())
-        return render_template("index.html", sky=current_sky(), currencies=currencies,
-                               current_currency=data["currency"])
+        return render_template("index.html", currencies=currencies, current_currency=data["currency"])
 
     today = date.today()
     kind, viewed = chosen_period()
     shown = in_period(data["expenses"], kind, viewed)
-    bars, summary = skyline(data, kind, viewed)
+    bars, summary = chart(data, kind, viewed)
     start, end = period_range(kind, viewed)
 
     totals = []
@@ -164,7 +156,6 @@ def show_page(data, errors=None, typed=None, problem=""):
     return render_template(
         "index.html",
         ready=True,
-        sky=current_sky(),
         problem=problem,
         messages=[text for category, text in messages],
         just_deleted=any(category == "deleted" for category, text in messages),
@@ -179,7 +170,6 @@ def show_page(data, errors=None, typed=None, problem=""):
         bars=bars,
         summary=summary,
         groups=group_by_date(shown),
-        form_open=bool(errors or problem),
         errors=errors or {},
         typed=typed or {"date": today.isoformat()},
         earliest=EARLIEST,

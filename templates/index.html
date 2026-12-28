@@ -4,165 +4,120 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#a9d3f2">
 <title>Spending</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-<header class="sky {{ sky.body }}" id="sky" style="--across: {{ sky.across }}; --height: {{ sky.height }}; --warm: {{ sky.warm }}; --night: {{ sky.night }}">
-  <div id="heavens" aria-hidden="true">
-    <svg width="0" height="0">
-      <defs>
-        <g id="cloud-a"><circle cx="40" cy="40" r="20"/><circle cx="76" cy="27" r="27"/><circle cx="116" cy="32" r="23"/><circle cx="150" cy="41" r="17"/><rect x="18" y="38" width="152" height="22" rx="11"/></g>
-        <g id="cloud-b"><circle cx="64" cy="30" r="14"/><circle cx="102" cy="23" r="19"/><circle cx="142" cy="29" r="13"/><rect x="0" y="28" width="250" height="14" rx="7"/></g>
-      </defs>
-    </svg>
-    <div id="clouds">
-      <svg class="cloud c1" viewBox="0 0 190 66"><use href="#cloud-a" class="lit" y="5"/><use href="#cloud-a" class="body"/></svg>
-      <svg class="cloud c2" viewBox="0 0 190 66"><use href="#cloud-a" class="lit" y="5"/><use href="#cloud-a" class="body"/></svg>
-      <svg class="cloud c4" viewBox="0 0 250 48"><use href="#cloud-b" class="lit" y="4"/><use href="#cloud-b" class="body"/></svg>
-    </div>
-    <div id="body"></div>
-    <svg class="cloud c3" viewBox="0 0 250 48"><use href="#cloud-b" class="lit" y="4"/><use href="#cloud-b" class="body"/></svg>
-    <svg id="birds" viewBox="0 0 56 26"><path d="M2 9q4-5 8 0q4-5 8 0"/><path d="M24 3q3.5-4 7 0q3.5-4 7 0"/><path d="M38 19q3-3.5 6 0q3-3.5 6 0"/></svg>
-    <svg class="range" id="far" viewBox="0 0 1200 100" preserveAspectRatio="none">
-      <path class="base" d="M0 100V62L70 40 130 55 210 18 290 50 360 38 450 70 540 30 610 8 700 45 790 35 880 60 960 22 1040 48 1120 36 1200 52V100Z"/>
-      <path class="lit" d="M70 40 0 62V100H55ZM210 18 130 55 120 100H195ZM360 38 290 50 285 100H345ZM540 30 450 70 445 100H525ZM610 8 540 30 525 100H595ZM790 35 700 45 700 100H775ZM960 22 880 60 875 100H945ZM1120 36 1040 48 1040 100H1105Z"/>
-    </svg>
-    <svg class="range" id="near" viewBox="0 0 1200 100" preserveAspectRatio="none">
-      <path class="base" d="M0 100V70L90 50 170 72 260 44 350 66 430 58 520 80 610 52 700 74 800 46 900 70 980 60 1080 78 1200 56V100Z"/>
-      <path class="lit" d="M90 50 0 70V100H75ZM260 44 170 72 165 100H245ZM430 58 350 66 345 100H415ZM610 52 520 80 515 100H595ZM800 46 700 74 695 100H785ZM980 60 900 70 895 100H965ZM1200 56 1080 78 1075 100H1200Z"/>
-    </svg>
-  </div>
-  <div id="sea" aria-hidden="true"><div id="glint"></div></div>
-  <div class="wrap">
-    <h1 class="sr-only">Spending</h1>
+<h1>Spending</h1>
+<p class="error" role="alert">{{ problem }}</p>
 
-    {% if currencies %}
-    <form id="setup" method="post" action="{{ url_for('set_currency') }}">
-      <h2 id="setup-title">Which currency do you spend in?</h2>
-      <select id="currency" name="currency" required aria-labelledby="setup-title">
-        <option value="">Select a currency</option>
-        {% for code, name in currencies %}
-        <option value="{{ code }}" {% if code == current_currency %}selected{% endif %}>{{ name }}</option>
-        {% endfor %}
-      </select>
-      <p>This only sets the symbol. Amounts are never converted.</p>
-      <button class="primary">Save currency</button>
-    </form>
-    {% endif %}
-
-    {% if ready %}
-    {# Pressing one of these asks for /?kind=day, /?kind=week or /?kind=month #}
-    <form id="totals" class="{% if totals[2].amount|length > 9 %}long{% endif %}" action="{{ url_for('home') }}" role="group" aria-label="Show spending for">
-      {% for item in totals %}
-      <button name="kind" value="{{ item.kind }}" aria-pressed="{{ 'true' if item.kind == kind else 'false' }}"><span>{{ item.label }}</span><span class="amount">{{ item.amount }}</span></button>
+{# ---------- Choosing a currency ---------- #}
+{% if currencies %}
+<section>
+  <form id="setup" method="post" action="{{ url_for('set_currency') }}">
+    <label for="currency">Which currency do you spend in?</label>
+    <select id="currency" name="currency" required>
+      <option value="">Select a currency</option>
+      {% for code, name in currencies %}
+      <option value="{{ code }}" {% if code == current_currency %}selected{% endif %}>{{ name }}</option>
       {% endfor %}
-    </form>
-    <div class="period">
-      <h2>{{ period_name }}</h2>
-      <form action="{{ url_for('home') }}">
-        <input type="hidden" name="kind" value="{{ kind }}">
-        <button class="icon" name="date" value="{{ previous or '' }}" aria-label="Previous" {% if not previous %}disabled{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
-        <button class="icon" name="date" value="{{ next or '' }}" aria-label="Next" {% if not next %}disabled{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5 7 7-7 7"/></svg></button>
-      </form>
-    </div>
-    <div class="hero"><p id="period-total" style="--chars: {{ period_total|length }}">{{ period_total }}</p></div>
-    <p id="readout">{{ summary }}</p>
-    {% endif %}
+    </select>
+    <p>This only sets the symbol. Amounts are never converted.</p>
+    <button class="primary">Save currency</button>
+  </form>
+</section>
+{% endif %}
 
-    <div id="skyline" style="--count: {{ bars|length if ready else 1 }}">
-      {% if ready %}
-      {# The same bars again, which the CSS flips upside down in the water #}
-      <div id="reflection" aria-hidden="true">
-        {% for bar in bars %}
-        <div class="day">{% if bar.percent %}<i style="--index: {{ loop.index0 }}; --percent: {{ bar.percent }}"></i>{% endif %}</div>
-        {% endfor %}
-      </div>
-      <div id="bars" role="img" aria-label="Spending per day. {{ summary }}">
-        {% for bar in bars %}
-        <div class="day {% if bar.is_chosen %}chosen{% endif %} {% if bar.is_today %}now{% endif %}" title="{{ bar.tooltip }}">
-          {% if bar.percent %}<i style="--index: {{ loop.index0 }}; --percent: {{ bar.percent }}"></i>{% endif %}
-          {% if bar.label %}<span>{{ bar.label }}</span>{% endif %}
-        </div>
-        {% endfor %}
-      </div>
-      {% endif %}
-    </div>
+{% if ready %}
+<p class="sr-only" role="status">{% for message in messages %}{{ message }}. {% endfor %}</p>
+
+{# ---------- Totals. Pressing one asks for /?kind=day, /?kind=week or /?kind=month ---------- #}
+<form id="totals" action="{{ url_for('home') }}" role="group" aria-label="Show spending for">
+  {% for item in totals %}
+  <button name="kind" value="{{ item.kind }}" aria-pressed="{{ 'true' if item.kind == kind else 'false' }}">{{ item.label }} <span class="amount">{{ item.amount }}</span></button>
+  {% endfor %}
+</form>
+
+{# ---------- The period being viewed, and its chart ---------- #}
+<section>
+  <div class="row">
+    <h2>{{ period_name }}</h2>
+    <form class="row" action="{{ url_for('home') }}">
+      <input type="hidden" name="kind" value="{{ kind }}">
+      <button name="date" value="{{ previous or '' }}" {% if not previous %}disabled{% endif %}>Previous</button>
+      <button name="date" value="{{ next or '' }}" {% if not next %}disabled{% endif %}>Next</button>
+    </form>
   </div>
-</header>
+  <p id="period-total">{{ period_total }}</p>
+  <p>{{ summary }}</p>
+  <div id="chart" role="img" aria-label="Spending per day. {{ summary }}">
+    {% for bar in bars %}
+    <div class="day {% if bar.is_chosen %}chosen{% endif %}" title="{{ bar.tooltip }}">
+      {% if bar.percent %}<div class="bar" style="height: {{ bar.percent }}%"></div>{% endif %}
+      <span>{{ bar.label }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</section>
 
-<main class="wrap">
-  <p class="error" id="problem" role="alert">{{ problem }}</p>
+{# ---------- Adding an expense. novalidate: Python checks the values, so there is one set of rules ---------- #}
+<section>
+  <h2>Add an expense</h2>
+  <form id="add" method="post" action="{{ url_for('add', kind=kind, date=viewed) }}" novalidate>
+    <div>
+      <label for="amount">Amount</label>
+      <input id="amount" name="amount" value="{{ typed.amount }}" inputmode="decimal" autocomplete="off" aria-describedby="amount-error" {% if errors.amount %}aria-invalid="true" autofocus{% endif %}>
+      <p class="error" id="amount-error">{{ errors.amount }}</p>
+    </div>
+    <div>
+      <label for="place">Place</label>
+      <input id="place" name="place" value="{{ typed.place }}" maxlength="80" autocomplete="off" aria-describedby="place-error" {% if errors.place %}aria-invalid="true" {% if not errors.amount %}autofocus{% endif %}{% endif %}>
+      <p class="error" id="place-error">{{ errors.place }}</p>
+    </div>
+    <div>
+      <label for="date">Date</label>
+      <input id="date" name="date" type="date" value="{{ typed.date }}" min="{{ earliest }}" max="{{ today }}" aria-describedby="date-error" {% if errors.date %}aria-invalid="true" {% if not errors.amount and not errors.place %}autofocus{% endif %}{% endif %}>
+      <p class="error" id="date-error">{{ errors.date }}</p>
+    </div>
+    <button class="primary">Add expense</button>
+  </form>
+</section>
 
-  {% if ready %}
-  <p class="sr-only" role="status">{% for message in messages %}{{ message }}. {% endfor %}</p>
-
-  <details {% if form_open %}open{% endif %}>
-    <summary class="primary" id="toggle-add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="when-closed">New expense</span><span class="when-open">Close</span></summary>
-    {# novalidate: let Python check the values, so there is one set of rules and messages #}
-    <form class="sentence" id="add" method="post" action="{{ url_for('add', kind=kind, date=viewed) }}" novalidate aria-label="Add an expense">
-      <div class="field">
-        <label for="amount">Spent <span class="sr-only">this amount</span></label>
-        <div>
-          <input id="amount" name="amount" value="{{ typed.amount }}" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-describedby="amount-error" {% if errors.amount %}aria-invalid="true" autofocus{% endif %}>
-          <p class="error" id="amount-error">{{ errors.amount }}</p>
-        </div>
-      </div>
-      <div class="field">
-        <label for="place">at <span class="sr-only">this place</span></label>
-        <div>
-          <input id="place" name="place" value="{{ typed.place }}" maxlength="80" autocomplete="off" placeholder="McDonald’s" aria-describedby="place-error" {% if errors.place %}aria-invalid="true" {% if not errors.amount %}autofocus{% endif %}{% endif %}>
-          <p class="error" id="place-error">{{ errors.place }}</p>
-        </div>
-      </div>
-      <div class="field">
-        <label for="date">on <span class="sr-only">this date</span></label>
-        <div>
-          <input id="date" name="date" type="date" value="{{ typed.date }}" min="{{ earliest }}" max="{{ today }}" aria-describedby="date-error" {% if errors.date %}aria-invalid="true" {% if not errors.amount and not errors.place %}autofocus{% endif %}{% endif %}>
-          <p class="error" id="date-error">{{ errors.date }}</p>
-        </div>
-      </div>
-      <button class="primary">Add expense</button>
-    </form>
-  </details>
-
+{# ---------- The list of expenses ---------- #}
+<section>
+  <h2>Expenses</h2>
   {% if deleted %}
-  <form id="undo-bar" method="post" action="{{ url_for('undo', kind=kind, date=viewed) }}">
+  <form id="undo-bar" class="row" method="post" action="{{ url_for('undo', kind=kind, date=viewed) }}">
     <p>Deleted {{ deleted.place }}, {{ money(deleted.amount) }}</p>
-    <button class="link" {% if just_deleted %}autofocus{% endif %}>Undo</button>
+    <button {% if just_deleted %}autofocus{% endif %}>Undo</button>
   </form>
   {% endif %}
 
-  <div id="list">
-    {% for group in groups %}
-    <section class="date-entry">
-      <h3 aria-label="{{ short_date(group.date) }}"><b>{{ group.date.day }}</b>{{ short_date(group.date).split()[0] }}</h3>
-      <div>
-        <ul>
-          {% for expense in group.expenses %}
-          <li>
-            <span class="place">{{ expense.place }}</span>
-            <form class="sum" method="post" action="{{ url_for('delete', expense_id=expense.id, kind=kind, date=viewed) }}">
-              {{ money(expense.amount) }}
-              <button class="icon" title="Delete" aria-label="Delete {{ expense.place }}, {{ money(expense.amount) }}, {{ short_date(group.date) }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
-            </form>
-          </li>
-          {% endfor %}
-        </ul>
-        {% if group.expenses|length > 1 %}
-        <p class="day-total">Day total <span class="sum">{{ money(group.total) }}</span></p>
-        {% endif %}
-      </div>
-    </section>
-    {% endfor %}
+  {% for group in groups %}
+  <div class="date">
+    <div class="row">
+      <h3>{{ short_date(group.date) }}</h3>
+      {% if group.expenses|length > 1 %}<p>Day total {{ money(group.total) }}</p>{% endif %}
+    </div>
+    <ul>
+      {% for expense in group.expenses %}
+      <li class="row">
+        <span>{{ expense.place }}</span>
+        <form method="post" action="{{ url_for('delete', expense_id=expense.id, kind=kind, date=viewed) }}">
+          {{ money(expense.amount) }}
+          <button class="link" aria-label="Delete {{ expense.place }}, {{ money(expense.amount) }}, {{ short_date(group.date) }}">Delete</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
   </div>
-  {% endif %}
-</main>
+  {% else %}
+  <p>No expenses in this period.</p>
+  {% endfor %}
+</section>
 
-{% if ready %}
-<footer class="wrap">
+<footer>
   <p>Your spending is saved only on this computer, in the file spending.json. Deleting that file erases it.</p>
   <form action="{{ url_for('home') }}"><button class="link" name="change_currency" value="yes">Change currency</button></form>
 </footer>
