@@ -1,0 +1,4 @@
+spending.json
+.venv/
+__pycache__/
+spending.json.tmp
