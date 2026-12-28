@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { toDateString, periodRange, stepPeriod, inPeriod, total, dailyTotals, parseAmount, skyAt } = require("./periods.js");
+const { toDateString, periodRange, stepPeriod, inPeriod, total, dailyTotals, parseAmount } = require("./periods.js");
 
 test("periods start and end on the right days", () => {
   assert.deepEqual(periodRange("day", "2026-12-15"), { start: "2026-12-15", end: "2026-12-15" });
@@ -61,17 +61,4 @@ test("daily totals cover every day and add up to the period total", () => {
   assert.deepEqual(days[1], { date: "2028-02-02", amount: 0 });
   assert.deepEqual(days[28], { date: "2028-02-29", amount: 15 });
   assert.equal(total(days), total(inPeriod(expenses, "month", "2028-02-10")));
-});
-
-test("the sun crosses by day and the moon by night", () => {
-  assert.deepEqual(skyAt(6), { body: "sun", across: 0, height: 0, warm: 1, night: 0 });
-  assert.deepEqual(skyAt(12), { body: "sun", across: 0.5, height: 1, warm: 0, night: 0 });
-  assert.deepEqual(skyAt(18), { body: "moon", across: 0, height: 0, warm: 1, night: 0 });
-  assert.deepEqual(skyAt(0), { body: "moon", across: 0.5, height: 1, warm: 0, night: 1 });
-  assert.equal(skyAt(3).across, 0.75);
-  for (const [hour, body] of [[5 + 59 / 60, "moon"], [17 + 59 / 60, "sun"]]) {
-    const sky = skyAt(hour);
-    assert.equal(sky.body, body);
-    assert.ok(sky.across > 0.99 && sky.night < 0.01 && sky.warm > 0.99);
-  }
 });

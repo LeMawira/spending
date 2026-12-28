@@ -59,21 +59,6 @@ function parseAmount(text) {
   return amount > 0 ? amount : null;
 }
 
-// Where the sun or moon is at an hour of the day (0 to 24, fractions allowed).
-// shortcut: sunrise is always 6:00 and sunset 18:00, use real times if the app ever knows the location
-function skyAt(hour) {
-  const sinceRise = (hour + 6) % 12;
-  const fromHorizon = Math.min(sinceRise, 12 - sinceRise); // hours from the nearest rise or set
-  const body = hour >= 6 && hour < 18 ? "sun" : "moon";
-  return {
-    body,
-    across: sinceRise / 12,
-    height: Math.sin((sinceRise / 12) * Math.PI),
-    warm: Math.max(0, 1 - fromHorizon / 2),
-    night: body === "moon" ? Math.min(1, fromHorizon / 2) : 0,
-  };
-}
-
 if (typeof module !== "undefined") {
-  module.exports = { toDateString, periodRange, stepPeriod, inPeriod, total, dailyTotals, parseAmount, skyAt };
+  module.exports = { toDateString, periodRange, stepPeriod, inPeriod, total, dailyTotals, parseAmount };
 }
