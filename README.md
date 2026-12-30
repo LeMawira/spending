@@ -1,5 +1,5 @@
 # spending
-vibecoding the spending tracker again, better UI and functionality
+A spending tracker built with claude.
 
 ## Run it
 The first time, in this folder:
