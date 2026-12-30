@@ -1,5 +1,6 @@
 # spending
 A spending tracker built with claude.
+I built this to learn how web apps work with python as well as discover how services like this are made secure.
 
 ## Run it
 The first time, in this folder:
